@@ -1,19 +1,64 @@
 #!/bin/sh -e
 
-ALL_TOOLS="antigravity claude codex herdr mise opencode rustup uv"
+CLI_TOOLS="antigravity claude codex mise opencode rustup uv"
+GUI_TOOLS="chrome herdr vscode"
+
+OS=$(uname -s)
+if [ "$OS" = Linux ] && [ -r /etc/os-release ]; then
+  OS=$(. /etc/os-release && echo "$ID")
+fi
+case "$OS" in
+  Darwin) OS=macos ;;
+  debian|ubuntu|fedora) ;;
+  *)
+    echo "Unsupported OS: $OS" >&2
+    exit 1
+    ;;
+esac
 
 usage() {
   echo "Install one or more developer tools."
   echo ""
   echo "Usage: install_tool <tool> [<tool> ...]"
-  echo "       install_tool all"
+  echo "       install_tool cli|gui"
   echo ""
-  echo "Available tools: $ALL_TOOLS"
+  echo "CLI tools: $CLI_TOOLS"
+  echo "GUI tools: $GUI_TOOLS (gui installs the CLI tools too)"
   exit 1
+}
+
+# Detect-and-skip for installs that don't tolerate a re-run.
+installed() {
+  if command -v "$1" >/dev/null || [ -d "/Applications/$2.app" ]; then
+    echo "$1 is already installed"
+    return 0
+  fi
+  return 1
 }
 
 install_antigravity() {
   curl -fsSL https://antigravity.google/cli/install.sh | bash
+}
+
+install_chrome() {
+  if installed google-chrome "Google Chrome"; then return; fi
+  case "$OS" in
+    macos) brew install --cask google-chrome ;;
+    debian|ubuntu)
+      # The package adds Google's apt repo, so Chrome updates with the system.
+      tmp=$(mktemp -d)
+      chmod 755 "$tmp"  # apt downloads as the _apt user, which must read the file
+      curl -fsSL -o "$tmp/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+      sudo apt-get install -y "$tmp/chrome.deb"
+      rm -rf "$tmp"
+      ;;
+    fedora)
+      # Fedora's third-party repo carries Google's own RPM.
+      sudo dnf install -y fedora-workstation-repositories
+      sudo dnf config-manager setopt google-chrome.enabled=1
+      sudo dnf install -y google-chrome-stable
+      ;;
+  esac
 }
 
 install_claude() {
@@ -47,9 +92,44 @@ install_uv() {
   curl -LsSf https://astral.sh/uv/install.sh | sh
 }
 
+install_vscode() {
+  if installed code "Visual Studio Code"; then return; fi
+  case "$OS" in
+    macos) brew install --cask visual-studio-code ;;
+    debian|ubuntu)
+      sudo install -d -m 755 /etc/apt/keyrings
+      curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+        | sudo tee /etc/apt/keyrings/microsoft.asc >/dev/null
+      sudo tee /etc/apt/sources.list.d/vscode.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://packages.microsoft.com/repos/code
+Suites: stable
+Components: main
+Architectures: amd64,arm64,armhf
+Signed-By: /etc/apt/keyrings/microsoft.asc
+EOF
+      sudo apt-get update
+      sudo apt-get install -y code
+      ;;
+    fedora)
+      sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
+      sudo tee /etc/yum.repos.d/vscode.repo >/dev/null <<'EOF'
+[code]
+name=Visual Studio Code
+baseurl=https://packages.microsoft.com/yumrepos/vscode
+enabled=1
+gpgcheck=1
+gpgkey=https://packages.microsoft.com/keys/microsoft.asc
+EOF
+      sudo dnf install -y code
+      ;;
+  esac
+}
+
 install_one() {
   case "$1" in
     antigravity) install_antigravity ;;
+    chrome) install_chrome ;;
     claude) install_claude ;;
     codex) install_codex ;;
     herdr) install_herdr ;;
@@ -57,6 +137,7 @@ install_one() {
     opencode) install_opencode ;;
     rustup) install_rustup ;;
     uv) install_uv ;;
+    vscode) install_vscode ;;
     *)
       echo "Unknown tool: $1" >&2
       usage
@@ -69,13 +150,13 @@ if [ $# -eq 0 ]; then
 fi
 
 for arg in "$@"; do
-  if [ "$arg" = "all" ]; then
-    for tool in $ALL_TOOLS; do
-      printf '\n==> Installing %s\n' "$tool"
-      install_one "$tool"
-    done
-  else
-    printf '\n==> Installing %s\n' "$arg"
-    install_one "$arg"
-  fi
+  case "$arg" in
+    cli) tools=$CLI_TOOLS ;;
+    gui) tools="$CLI_TOOLS $GUI_TOOLS" ;;
+    *) tools=$arg ;;
+  esac
+  for tool in $tools; do
+    printf '\n==> Installing %s\n' "$tool"
+    install_one "$tool"
+  done
 done
