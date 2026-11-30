@@ -2,7 +2,7 @@
 
 # uv comes before mise: `mise install` needs uvx for its pipx tools (sshuttle).
 CLI_TOOLS="antigravity claude codex uv mise opencode rustup"
-GUI_TOOLS="chrome herdr vscode"
+GUI_TOOLS="alacritty chrome herdr vscode"
 
 OS=$(uname -s)
 if [ "$OS" = Linux ] && [ -r /etc/os-release ]; then
@@ -35,6 +35,28 @@ installed() {
     return 0
   fi
   return 1
+}
+
+install_alacritty() {
+  if installed alacritty Alacritty; then return; fi
+  case "$OS" in
+    macos)
+      # Homebrew disabled the cask because the app is unsigned, so use the DMG.
+      url=$(curl -fsSL https://api.github.com/repos/alacritty/alacritty/releases/latest | grep -o 'https://[^"]*\.dmg')
+      tmp=$(mktemp -d)
+      curl -fsSL -o "$tmp/Alacritty.dmg" "$url"
+      mkdir "$tmp/dmg"
+      hdiutil attach -quiet -nobrowse -mountpoint "$tmp/dmg" "$tmp/Alacritty.dmg"
+      cp -R "$tmp/dmg/Alacritty.app" /Applications/
+      hdiutil detach -quiet "$tmp/dmg"
+      rm -rf "$tmp"
+      ;;
+    debian|ubuntu)
+      sudo apt-get update
+      sudo apt-get install -y alacritty
+      ;;
+    fedora) sudo dnf install -y alacritty ;;
+  esac
 }
 
 install_antigravity() {
@@ -129,6 +151,7 @@ EOF
 
 install_one() {
   case "$1" in
+    alacritty) install_alacritty ;;
     antigravity) install_antigravity ;;
     chrome) install_chrome ;;
     claude) install_claude ;;
