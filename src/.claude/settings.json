@@ -12,7 +12,7 @@
       "WebSearch"
     ]
   },
-  "model": "opus",
+  "model": "fable",
   "effortLevel": "xhigh",
   "modelSettings": {
     "claude-opus-5-5": {
