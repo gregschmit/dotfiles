@@ -1,6 +1,7 @@
 #!/bin/sh -e
 
-CLI_TOOLS="antigravity claude codex mise opencode rustup uv"
+# uv comes before mise: `mise install` needs uvx for its pipx tools (sshuttle).
+CLI_TOOLS="antigravity claude codex uv mise opencode rustup"
 GUI_TOOLS="chrome herdr vscode"
 
 OS=$(uname -s)
