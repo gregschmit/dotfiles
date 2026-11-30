@@ -37,19 +37,24 @@ installed() {
   return 1
 }
 
+# Download a DMG and copy the app inside it into /Applications.
+install_dmg() {
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/app.dmg" "$1"
+  mkdir "$tmp/dmg"
+  hdiutil attach -quiet -nobrowse -mountpoint "$tmp/dmg" "$tmp/app.dmg"
+  cp -R "$tmp/dmg/$2" /Applications/
+  hdiutil detach -quiet "$tmp/dmg"
+  rm -rf "$tmp"
+}
+
 install_alacritty() {
   if installed alacritty Alacritty; then return; fi
   case "$OS" in
     macos)
       # Homebrew disabled the cask because the app is unsigned, so use the DMG.
       url=$(curl -fsSL https://api.github.com/repos/alacritty/alacritty/releases/latest | grep -o 'https://[^"]*\.dmg')
-      tmp=$(mktemp -d)
-      curl -fsSL -o "$tmp/Alacritty.dmg" "$url"
-      mkdir "$tmp/dmg"
-      hdiutil attach -quiet -nobrowse -mountpoint "$tmp/dmg" "$tmp/Alacritty.dmg"
-      cp -R "$tmp/dmg/Alacritty.app" /Applications/
-      hdiutil detach -quiet "$tmp/dmg"
-      rm -rf "$tmp"
+      install_dmg "$url" Alacritty.app
       ;;
     debian|ubuntu)
       sudo apt-get update
@@ -66,7 +71,10 @@ install_antigravity() {
 install_chrome() {
   if installed google-chrome "Google Chrome"; then return; fi
   case "$OS" in
-    macos) brew install --cask google-chrome ;;
+    macos)
+      # Chrome updates itself (Keystone), so the plain download is fine.
+      install_dmg https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg "Google Chrome.app"
+      ;;
     debian|ubuntu)
       # The package adds Google's apt repo, so Chrome updates with the system.
       tmp=$(mktemp -d)
@@ -118,7 +126,13 @@ install_uv() {
 install_vscode() {
   if installed code "Visual Studio Code"; then return; fi
   case "$OS" in
-    macos) brew install --cask visual-studio-code ;;
+    macos)
+      # VS Code updates itself, so the plain download is fine.
+      tmp=$(mktemp -d)
+      curl -fsSL -o "$tmp/vscode.zip" https://update.code.visualstudio.com/latest/darwin-universal/stable
+      ditto -x -k "$tmp/vscode.zip" /Applications/
+      rm -rf "$tmp"
+      ;;
     debian|ubuntu)
       sudo install -d -m 755 /etc/apt/keyrings
       curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
