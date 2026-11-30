@@ -8,8 +8,8 @@ neovim = "latest"
 shellcheck = "latest"
 sshuttle = "latest"
 tmux = "latest"
-"ubi:Guitarbum722/align" = "latest"
-"ubi:anycable/anycable-go" = "latest"
+"github:Guitarbum722/align" = "latest"
+"github:anycable/anycable-go" = "latest"
 
 [settings]
 python.uv_venv_auto = true
