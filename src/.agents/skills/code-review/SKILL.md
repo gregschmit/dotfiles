@@ -27,6 +27,8 @@ If a focus hint was supplied, weight that area heavily but still pass over the r
 
 If there is an associated issue, scrutinize whether the changes fully address the issue's requirements and whether they do so in a reasonable way. Check if this is a simple, minimal, and complete solution. Don't be afraid to scrutinize the issue too if it seems ambiguous, unreasonable, based on a misunderstanding of the codebase, or in bad taste. For example, an issue could ask for a button to be placed to do something, but the underlying issue could be resolved in a more elegant way that doesn't require adding a button.
 
+If the diff changes what a user sees in the UI (views, templates, styles, frontend components), the PR/MR must show the result. Look for screenshots or a recording in its description and comments. If there are none, report a **Should fix** finding: name the screens or states to capture, and cite the main UI file changed. Skip this check when the change has no visible effect (a refactor, a renamed class). Skip it too in `changes` mode and on a branch with no PR/MR, where there is nowhere to put a screenshot yet.
+
 ## Commit Message
 
 Always draft a commit message alongside the review, following the repo's commit conventions (terse, 50/72; body a short paragraph on the _why_).
