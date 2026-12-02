@@ -20,6 +20,7 @@ Judge the issue against primary as it is now. Run `git fetch origin`. If this ch
 - **What is asked.** Say the problem or request in your own words.
 - **Is it real.** Find the code involved. For a bug, trace whether it can happen. For a feature, check whether it exists already.
 - **Is it reasonable.** Check whether the request is a good fit for the codebase and whether a simpler or more appropriate solution exists. Use prudent judgement to ensure we are not accepting requests that are ambiguous, unreasonable, based on a misunderstanding of the codebase, or in bad taste.
+- **Does it bring back something deprecated.** Check whether the fix would make a deprecated or removed feature work again. The feature counts when the code, docs, changelog, or commit history show it was retired on purpose (deprecated, removed, or kept only for backwards compatibility) and nothing since has reversed that. A deletion in a bug fix is not enough on its own to show that a feature was retired. Any form of fix counts: restored routes or endpoints, a revert, a compatibility shim, or the old behavior rebuilt in new code. Moving a caller to the replacement does not count. Cite the marker.
 - **Is it covered.** Search open and closed issues and open PRs/MRs, with a few keywords.
 - **Is it in progress.** List the PRs/MRs linked to the issue, with their state (open, draft, merged, closed). An open one means someone is on it. Keep only PRs/MRs in this repo.
   - **GitHub** — the issue's timeline holds manual links (`ConnectedEvent`) and mentions, closing keywords included (`CrossReferencedEvent`):
@@ -44,6 +45,8 @@ Three properties, the same for every issue, so that issues can be compared.
 - `duplicate` — another issue covers it. Name that issue.
 - `done` — the code already does this. Cite it.
 - `decline` — not a bug, or not worth doing. Say why.
+
+An issue that brings back something deprecated is `needs-info`, never `ready`. Ask whether to un-deprecate it, or to keep it removed and point the reporter at its replacement.
 
 **Priority** — how much it matters: Critical, High, Medium, or Low. A priority label, or a priority stated on the issue, wins. Otherwise infer it from who the issue affects, how badly, and whether there is a workaround. Data loss, security, and outages rate highest. Record the source: `label`, `stated`, or `inferred`.
 
