@@ -1,8 +1,8 @@
 #!/bin/sh -e
 
 # uv comes before mise: `mise install` needs uvx for its pipx tools (sshuttle).
-CLI_TOOLS="antigravity claude codex uv mise opencode rustup"
-GUI_TOOLS="alacritty chrome herdr vscode"
+CLI_TOOLS="antigravity claude codex herdr uv mise opencode rustup"
+GUI_TOOLS="alacritty chrome vscode"
 
 OS=$(uname -s)
 if [ "$OS" = Linux ] && [ -r /etc/os-release ]; then
