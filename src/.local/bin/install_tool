@@ -65,7 +65,10 @@ install_alacritty() {
 }
 
 install_antigravity() {
-  curl -fsSL https://antigravity.google/cli/install.sh | bash
+  # `.commonenv` puts `~/.local/bin` on PATH; keep the installer out of the
+  # shell profiles. Its script takes no flag for that, but `agy install` does.
+  curl -fsSL https://antigravity.google/cli/install.sh \
+    | sed 's/" install/& --skip-path/' | bash
 }
 
 install_chrome() {
