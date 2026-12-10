@@ -64,6 +64,9 @@ path_prepend "$HOME/.local/bin"
 # opencode
 path_prepend "$HOME/.opencode/bin"
 
+# oMLX
+path_prepend "$HOME/.omlx/bin"
+
 # Google Cloud SDK (path only; completion lives in `.commonrc`)
 if [ -n "$ZSH_VERSION" ]; then
   source_if_exists "$HOME/google-cloud-sdk/path.zsh.inc"
