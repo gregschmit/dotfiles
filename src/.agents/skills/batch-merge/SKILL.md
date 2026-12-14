@@ -1,7 +1,6 @@
 ---
 name: batch-merge
 description: Merge reviewed PRs/MRs in batches of ten, after a check of each change's underlying idea. Only when the user invokes it by name.
-disable-model-invocation: true
 ---
 
 # Merge reviewed PRs/MRs in batches
