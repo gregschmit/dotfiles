@@ -11,16 +11,41 @@ A batch wrapper around `review-branch`. Follow `git-forge` for CLI choice and th
 
 If the user says `report`, or asks only to see existing reviews, follow this section and skip §1 to §4. It reviews nothing, starts no agents, changes no branch, posts nothing, and needs no worktree.
 
-Scan the 200 most recent open PRs/MRs, unless the user asks for more or a specific set of targets, by a §1 mode or a list. Find their reviews with one search, not by reading threads:
-
-- **GitHub** — `gh search prs -R <owner>/<repo> --state open --match comments '"Code Review"' --json number`, then fetch the comments of those PRs only.
-- **GitLab** — `glab api "projects/<id>/search?scope=notes&search=Code%20Review&per_page=100"`, paged, where `<id>` may be the URL-encoded path (`rgnets%2Frxg`). It returns the comments themselves, from issues and MRs alike.
-
-Do the rest in one script, so only its output reaches your context. Search matching is loose, so keep only comments on open PRs/MRs that open with the `🤖 **Agent` header and hold a `Code Review:` summary line. Take the newest per target, and print one row each: number and PR/MR URL, title, author, branch, and base; confidence, difficulty, findings, and why from the review's summary table; and the commit and date from its summary line.
+Scan the 200 most recent open PRs/MRs unless the user asks for more or names a set by a §1 mode or a list. Use the batch lookup below. Keep the raw responses in a script and print one row per reviewed target with number and URL, title, author, branch and base, confidence, difficulty, findings and why from the review table, and commit and date from the summary line.
 
 Run `git fetch origin` once, then mark each review current or stale with the `review-branch` §3 check, as §2 does.
 
 Print the table from End, sorted the same way, with the review's date and current or stale in place of posted or held. Under the table, say how many targets you scanned, how many had a review, and whether the limit left any out.
+
+## Batch lookup
+
+Keep the newest comment per target that opens with the `🤖 **Agent` header and contains a `Code Review:` summary line. On a failed or incomplete lookup, report the gap and skip the target until you can verify its review status.
+
+**GitHub** — Run `gh search prs -R <owner>/<repo> --state open --match comments '"Code Review"' --json number`, then fetch comments only for matching PRs in the batch.
+
+**GitLab** — Fetch open MRs and their latest notes together. Project-wide note search can time out. Send JSON with `query` and `variables` on stdin to `GITLAB_HOST=<host> glab api graphql --method POST --header 'Content-Type: application/json' --input -`.
+
+```graphql
+query Reviews($project: ID!, $after: String, $iids: [String!]) {
+  project(fullPath: $project) {
+    mergeRequests(state: opened, sort: CREATED_DESC, first: 20, after: $after, iids: $iids) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        iid title webUrl author { username }
+        sourceBranch targetBranch diffHeadSha draft
+        notes(last: 15) {
+          pageInfo { hasPreviousPage startCursor }
+          nodes { body createdAt system }
+        }
+      }
+    }
+  }
+}
+```
+
+- Set `project` to the full path, e.g. `group/subgroup/repo`. For a known batch, pass `iids` as strings in groups of 20. Otherwise omit `iids`. Start without `after`, then pass `endCursor` as `after` while `hasNextPage` and the requested limit allows.
+- GitLab lists notes oldest first. Read each page from the end, skipping system notes. Stop at the first matching review. Only if none matches and `hasPreviousPage` is true, page back on that MR with `mergeRequest(iid: $iid) { notes(last: 15, before: $before) { … } }`. Use the same note fields, with `startCursor` as `before`.
+- Check for GraphQL errors and missing MRs. If needed, read only the affected MRs through the paginated REST notes endpoint, newest first.
 
 ## 1. Resolve the input — five modes
 
@@ -39,7 +64,7 @@ Print the resolved batch before going further: number (if any), title, author, d
 
 ## 2. Account for the ones already reviewed
 
-Run the `review-branch` §3 check on each PR/MR from the main clone, with the branch's head in place of `HEAD`. A branch with no PR/MR has no stored review, so it always gets an agent.
+Use the batch lookup above for the resolved PRs/MRs. Run the `review-branch` §3 check from the main clone with each branch's head in place of `HEAD`. A branch with no PR/MR has no stored review, so it always gets an agent.
 
 Launch no agent for a target with a current review, unless the user specifically asked for a re-review. Keep its review for the final report.
 
