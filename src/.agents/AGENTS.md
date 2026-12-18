@@ -23,7 +23,7 @@
 ## Worktrees
 
 Agent worktrees live under `<project>.worktrees/<branch>`, beside the main checkout, so `~/git/rgnets/rxg` keeps them in `~/git/rgnets/rxg.worktrees`. Find `<project>` with `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`, because `--show-toplevel` gives the worktree when you are inside one. `<branch>` may itself contain slashes:
-- Only create a worktree if your skill or task demands one.
+- Use reasonable judgement on when to use worktrees. If you're running in the context of an automation, a multi-agent environment, you need to open multiple branches, or your skill/task demands one, then use worktrees. Otherwise, use the main checkout.
 - If you're already in a worktree and it matches what the user asked for, stay there; otherwise create a new one per the convention below.
 - If the worktree path already exists, reuse it. Recreate it only when the user asks.
 - When you finish, remove the worktree (even if you didn't create it) unless the user asks to keep it or another agent still needs it (`cd` back to the main checkout first). The branch stays.
