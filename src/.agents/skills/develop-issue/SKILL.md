@@ -17,7 +17,7 @@ Search open PRs/MRs referencing the issue. If one exists, stop and ask whether t
 
 ## 3. Analyze
 
-Decide what done means: the behavior to change, how to confirm it, and what is out of scope. If the issue is too vague to build, or a triage comment says it is not `ready`, stop and ask.
+Decide what done means: the behavior to change, how to confirm it, and what is out of scope. Aim for the smallest fix (`triage-issue` §3), not the one the issue prescribes. If the issue is too vague to build, a triage comment says it is not `ready`, or your fix differs much from the issue's, stop and ask.
 
 Run a bakeoff only if the user asks for one. If the issue leaves the design open, suggest one before you start.
 

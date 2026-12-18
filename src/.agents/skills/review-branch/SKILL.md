@@ -22,6 +22,8 @@ Follow the AGENTS.md worktree convention (existing branch). If git refuses becau
 
 Get title, author, description, and every comment/thread — top-level and inline. See `git-forge` for why the API subcommands beat `view --comments` when completeness matters. Note unresolved threads separately.
 
+Read the issue it closes too, with its author and comments: `code-review` judges the need for the change from it.
+
 ## 3. Check for a current review (PR/MR mode only)
 
 Find the newest review: the newest comment that opens with the `🤖 **Agent` header and holds a `Code Review:` summary line. The summary line names the commit it reviewed. A branch with no PR/MR has no stored review, so review it every time.

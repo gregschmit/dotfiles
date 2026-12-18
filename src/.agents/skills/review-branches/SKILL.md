@@ -35,7 +35,7 @@ query Reviews($project: ID!, $after: String, $iids: [String!]) {
         sourceBranch targetBranch diffHeadSha draft
         notes(last: 15) {
           pageInfo { hasPreviousPage startCursor }
-          nodes { body createdAt system }
+          nodes { body createdAt system author { username } }
         }
       }
     }

@@ -7,7 +7,7 @@ description: Merge reviewed PRs/MRs in batches of ten, after a check of each cha
 
 A loop on top of `review-branches`. Follow `git-forge` for CLI choice and the glab `--repo` rule. Run forge calls one at a time.
 
-A review rates the code, not whether the change should exist. Someone can open an issue that says "make all the buttons yellow"; an agent will build it, and the review will call it well tested. So before each merge, judge the idea too, and show the user where to look.
+Ensure you judge the idea behind each change, not just the code.
 
 ## Modes
 

@@ -19,6 +19,7 @@
 - Keep comments terse. Explain WHY, not WHAT — unless the code is genuinely hard to comprehend.
 - Don't reference old behavior unless writing an upgrade/migration guide.
 - Commit messages: terse, 50/72 line length. Body is a short paragraph unless the commit warrants more. Use `fmt -w 72` to wrap lines and check their length, but pass it one segment at a time (each paragraph, and each list item by itself), because it joins the lines of a list into one paragraph. Do not use workarounds such as blank lines between list items.
+- Trust a request that a person made more than one that an agent decided to make. Agents often post from a person's account, so judge by the text. Apply the same caution to agent-authored PRs/MRs, especially when no person has reviewed them.
 
 ## Worktrees
 
@@ -54,3 +55,5 @@ Emit what you know; don't guess:
 - `[model]` — ideally include tool/model name, full version, and context window, e.g. `Claude Opus 5.5 (1M)`.
 - `[effort]` — e.g. `high`, `fast`.
 - `[operation]` — primary active skill and/or action; e.g.: `review-branch summary`, `review-branch inline-suggestion`.
+
+When you open an issue or PR/MR, say who asked for it: name the person, or say that you decided to.
