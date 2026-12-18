@@ -1,9 +1,9 @@
 ---
-name: work-on-issue
-description: Implement an issue on a new branch. Use when asked to work on or start a tracker issue.
+name: develop-issue
+description: Implement an issue on a new branch. Use when asked to develop, work on, or start a tracker issue.
 ---
 
-# Work on an issue
+# Develop an issue
 
 Follow `git-forge` for `gh` vs `glab` and the glab `--repo` rule.
 
