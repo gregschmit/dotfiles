@@ -7,9 +7,6 @@ repos_dir = "~/git"
 # Runs in this checkout after each pull.
 install = "./install"
 
-# When the tools update with nobody there.
-update_when = "every day at 04:00"
-
 # A tool: `install` runs when `version` fails, and `update` when it succeeds. `login` runs in
 # a terminal, and `status` succeeds when the tool is signed in.
 
@@ -85,3 +82,10 @@ update = "mise upgrade glab"
 version = "glab --version"
 login = "glab auth login"
 status = "glab auth status --all"
+
+# A task here is a builtin task of m8r: it keeps the task by its name, and this file wins
+# where it speaks. `update tools` is m8r's own task, the update of the tools with nobody
+# there, and only its `schedule` and `enabled` can be set.
+[[tasks]]
+name = "update tools"
+schedule = "every day at 04:00"
