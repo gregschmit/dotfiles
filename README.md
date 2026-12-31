@@ -11,7 +11,8 @@ Feel free to fork this repo and use for your own dotfiles.
 ## What gets installed
 
 - Shell config for zsh and bash, with shared environment and aliases in `.commonenv` and
-  `.commonrc`.
+  `.commonrc`. Each shell also loads `~/.localenv`, if it exists. That file is not in the repo,
+  so it holds the settings of one computer.
 - Config for Vim, tmux, Alacritty, and mise.
 - Git config: `.gitconfig`, plus `allowed_signers` and a global `ignore` in `.config/git`. The
   first two have my identity; change them first.
@@ -86,7 +87,7 @@ The tools with a sign-in are gh, glab, Claude Code, Codex, and Antigravity. If t
 The environment keeps itself up to date. At a prompt, at most once every 30 minutes, the shell
 starts `dotfiles update auto` in the background. If that update changed the dotfiles, or if it
 failed, the next prompt says so. Its output is in `~/.local/state/dotfiles/update.log`. To turn
-this off, set `DOTFILES_AUTO_UPDATE=0`.
+this off on one computer, put `export DOTFILES_AUTO_UPDATE=0` in `~/.localenv`.
 
 ## Taking pieces one at a time
 

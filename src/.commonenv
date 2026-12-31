@@ -84,4 +84,12 @@ eval_if_exists /opt/homebrew/bin/brew shellenv
 # Rust
 source_if_exists "$HOME/.cargo/env"
 
+#########
+# Local #
+#########
+
+# One computer's own settings, in a file that is not in the repo. Like this
+# file, it loads more than one time, so it must be idempotent too.
+source_if_exists "$HOME/.localenv"
+
 true
