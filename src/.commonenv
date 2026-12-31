@@ -21,15 +21,15 @@ export AGY_CLI_DISABLE_AUTO_UPDATE=true
 # Remove a path from `PATH`.
 path_remove() {
   _new=
-  _IFS=$IFS
-  IFS=:
-  for _p in $PATH; do
-    [ "$_p" = "$1" ] && continue
-    _new=${_new:+$_new:}$_p
+  # No `for` loop over `$PATH`: zsh does not split a variable into words.
+  _rest=$PATH:
+  while [ -n "$_rest" ]; do
+    _p=${_rest%%:*}
+    _rest=${_rest#*:}
+    [ "$_p" = "$1" ] || _new=$_new:$_p
   done
-  IFS=$_IFS
-  PATH=$_new
-  unset _new _IFS _p
+  PATH=${_new#:}
+  unset _new _rest _p
 }
 
 # Append to `PATH`, moving it to the end if it already exists.
