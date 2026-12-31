@@ -28,8 +28,8 @@ directories, and it symlinks their entries one at a time, so other files there s
 
 It also installs the tools:
 
-- [mise](https://mise.jdx.dev) installs every command-line tool, such as Node, Rust, uv, and the
-  agent CLIs. The list is in [`src/.config/mise/config.toml`](src/.config/mise/config.toml).
+- [mise](https://mise.jdx.dev) installs every command-line tool, such as Node, Rust, Go, uv, and
+  the agent CLIs. The list is in [`src/.config/mise/config.toml`](src/.config/mise/config.toml).
 - With `gui`, it installs the GUI apps from their vendors: Alacritty, Chrome, Herdr, T3 Code, and
   VS Code.
 

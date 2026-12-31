@@ -3,6 +3,7 @@ node = "lts"
 perl = "latest"
 yarn = "1"  # Classic, as brew ships it; berry projects pin their own via packageManager.
 rust = "stable"  # The channel, not a version, so rustup's default toolchain stays in step.
+go = "latest"
 uv = "latest"
 gh = "latest"
 glab = "latest"
@@ -23,6 +24,8 @@ agy = "latest"
 python.uv_venv_auto = true
 # rust: without it, the shims ignore a project's `rust-toolchain.toml`.
 idiomatic_version_file_enable_tools = ["ruby", "node", "python", "java", "rust"]
+# go: so that `go install` uses `~/go/bin`, which stays when Go upgrades. `.commonenv` has the path.
+go.set_gobin = false
 
 [settings.ruby]
 compile = false

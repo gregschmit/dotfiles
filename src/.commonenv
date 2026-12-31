@@ -84,6 +84,9 @@ eval_if_exists /opt/homebrew/bin/brew shellenv
 # Rust
 source_if_exists "$HOME/.cargo/env"
 
+# Go: the binaries from `go install`.
+path_prepend "$HOME/go/bin"
+
 #########
 # Local #
 #########
