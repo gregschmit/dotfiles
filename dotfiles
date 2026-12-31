@@ -248,7 +248,7 @@ auth_login() {
 #######
 
 # The GUI apps come from their vendors, not from mise.
-GUI_APPS="alacritty chrome herdr vscode"
+GUI_APPS="alacritty chrome herdr t3code vscode"
 
 detect_os() {
   OS=$(uname -s)
@@ -334,6 +334,51 @@ install_herdr() {
   # The app goes into the home directory, with `herdr-app` in `~/.local/bin`.
   if installed herdr-app Herdr; then return; fi
   curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+}
+
+install_t3code() {
+  # The app has "(Beta)" in its name for now. Change the name here when that goes.
+  if installed t3code "T3 Code (Beta)"; then return; fi
+  release=https://api.github.com/repos/pingdotgg/t3code/releases/latest
+  case "$OS" in
+    macos)
+      arch=$(uname -m | sed 's/x86_64/x64/')
+      url=$(curl -fsSL "$release" | grep -o "https://[^\"]*-$arch\.dmg\"" | tr -d '"')
+      install_dmg "$url" "T3 Code (Beta).app"
+      ;;
+    debian | ubuntu)
+      # The app updates itself from this package.
+      arch=$(dpkg --print-architecture)
+      url=$(curl -fsSL "$release" | grep -o "https://[^\"]*-$arch\.deb\"" | tr -d '"')
+      tmp=$(mktemp -d)
+      chmod 755 "$tmp"  # apt downloads as the _apt user, which must read the file
+      curl -fsSL -o "$tmp/t3code.deb" "$url"
+      sudo apt-get install -y "$tmp/t3code.deb"
+      rm -rf "$tmp"
+      ;;
+    fedora)
+      # There is no RPM. The AppImage updates itself in place, but it brings no libraries and
+      # no launcher entry.
+      sudo dnf install -y fuse3 alsa-lib at-spi2-core gtk3 libnotify libsecret libXScrnSaver \
+        libXtst mesa-libgbm nss xdg-utils
+      arch=$(uname -m | sed 's/aarch64/arm64/')
+      mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+      curl -fsSL -o "$HOME/.local/bin/t3code" \
+        "https://github.com/pingdotgg/t3code/releases/latest/download/T3-Code-$arch.AppImage"
+      chmod +x "$HOME/.local/bin/t3code"
+      # The app adds this icon, and its own hidden entry for links, when it first runs.
+      cat >"$HOME/.local/share/applications/t3code.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=T3 Code
+Exec=$HOME/.local/bin/t3code %U
+Icon=com.t3tools.T3Code
+StartupWMClass=com.t3tools.T3Code
+Terminal=false
+Categories=Development;
+EOF
+      ;;
+  esac
 }
 
 install_vscode() {
