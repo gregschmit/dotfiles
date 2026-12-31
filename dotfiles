@@ -1,0 +1,434 @@
+#!/bin/sh
+
+# Manage this development environment: the dotfiles in `src`, the tools, and their sign-ins.
+
+# shellcheck disable=SC3043  # `local` is not POSIX, but every sh this runs on has it.
+
+set -e
+
+usage() {
+  cat <<'EOF'
+Manage this development environment.
+
+Usage: dotfiles install [gui]  Link the dotfiles and install the tools that are missing.
+                               With gui, install the GUI apps too.
+       dotfiles update         Pull this repo, link the dotfiles, and upgrade the tools.
+       dotfiles upgrade        The same as update.
+       dotfiles auth           Sign in to each tool that is not signed in.
+       dotfiles auth check     Show which tools are signed in.
+EOF
+  exit 1
+}
+
+############
+# Dotfiles #
+############
+
+# Files with my git identity, and the origin (any URL form) that may install them as they are.
+IDENTITY_FILES="src/.gitconfig src/.config/git/allowed_signers"
+IDENTITY_NAME="schmitgreg"
+OFFICIAL_REPO="github.com[:/]gregschmit/dotfiles"
+
+# Stop before any change if a fork still has my git identity, so it doesn't commit as me.
+check_identity() {
+  case "$(git remote get-url origin 2>/dev/null)" in
+    *$OFFICIAL_REPO | *$OFFICIAL_REPO.git) return 0 ;;
+  esac
+
+  local f found=""
+  for f in $IDENTITY_FILES; do
+    if grep -qs "$IDENTITY_NAME" "$f"; then found="$found $f"; fi
+  done
+  if [ -z "$found" ]; then return 0; fi
+
+  echo "ERROR: This is not a clone of gregschmit/dotfiles, but these files still have the git"
+  echo "identity of its owner ($IDENTITY_NAME):"
+  for f in $found; do echo "  $f"; done
+  echo "Change them to match your setup (name, email, signing key), or delete them. Then run"
+  echo "\`dotfiles install\` again. Nothing was installed."
+  exit 1
+}
+
+# Symlink $2 -> $1, after removing what is at $2. Silent when the link is right already.
+install_symlink() {
+  if [ -L "$2" ] && [ "$(readlink "$2")" = "$1" ]; then return 0; fi
+  echo "Symlinking:  $2 -> $1"
+  rm -rf "$2"
+  ln -s "$1" "$2"
+}
+
+# Remove the links in directory $1 that point to files this repo no longer has.
+remove_dead_links() {
+  local link
+  for link in "$1"/.* "$1"/*; do
+    if [ ! -L "$link" ] || [ -e "$link" ]; then continue; fi
+    case "$(readlink "$link")" in
+      "$SRC"/*)
+        echo "Removing:    $link (dead link)"
+        rm "$link"
+        ;;
+    esac
+  done
+}
+
+# Directories (relative to src/) whose *contents* are symlinked individually into ~/<dir>/ rather
+# than symlinking the directory itself. `.config` and `.local/bin` need this because AppArmor
+# allows `~/.config` or `~/.local/bin` but doesn't follow symlinks to them. `.claude`, `.codex`,
+# and `.gemini` (Antigravity) need it because those tools keep their state (sessions, history,
+# caches) next to their config, and that state belongs in the home directory, not in this repo.
+# Entries may be nested paths; ancestor directories are mkdir -p'd as needed.
+EXPAND_DIRS=".config .local/bin .claude .codex .gemini/config"
+
+# Check whether $1 exactly matches an entry in EXPAND_DIRS.
+is_expand_dir() {
+  for d in $EXPAND_DIRS; do
+    if [ "$1" = "$d" ]; then return 0; fi
+  done
+  return 1
+}
+
+# Check whether $1 is a strict ancestor (path prefix) of some EXPAND_DIRS entry.
+is_expand_ancestor() {
+  for d in $EXPAND_DIRS; do
+    case "$d" in
+      "$1"/*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# Walk src/$1 and install entries into ~/$1. Pass "" to process the src root.
+install_dir() {
+  local rel="$1"
+  local src_dir home_dir entry_path entry child_rel
+
+  if [ -z "$rel" ]; then
+    src_dir="$SRC"
+    home_dir="$HOME"
+  else
+    src_dir="$SRC/$rel"
+    home_dir="$HOME/$rel"
+
+    # If a previous install symlinked this dir, remove the symlink and warn.
+    if [ -L "$home_dir" ]; then
+      echo "Found existing symlink!"
+      echo "Removing:    $home_dir symlink"
+      rm -rf "$home_dir"
+      echo "WARNING: Move any untracked files out of the dotfiles tree and re-run this script."
+      exit 1
+    fi
+
+    mkdir -p "$home_dir"
+  fi
+
+  for entry_path in "$src_dir"/.* "$src_dir"/*; do
+    [ -e "$entry_path" ] || continue
+    entry=$(basename "$entry_path")
+    if [ "$entry" = "." ] || [ "$entry" = ".." ]; then continue; fi
+
+    if [ -z "$rel" ]; then
+      child_rel="$entry"
+    else
+      child_rel="$rel/$entry"
+    fi
+
+    if is_expand_dir "$child_rel" || is_expand_ancestor "$child_rel"; then
+      install_dir "$child_rel"
+    else
+      install_symlink "$entry_path" "$home_dir/$entry"
+    fi
+  done
+
+  remove_dead_links "$home_dir"
+}
+
+link_dotfiles() {
+  check_identity
+  install_dir ""
+}
+
+#########
+# Tools #
+#########
+
+# mise installs every CLI tool. The list is in `src/.config/mise/config.toml`.
+
+# Run mise in the home directory, so that only the global config counts.
+run_mise() {
+  (cd "$HOME" && mise "$@")
+}
+
+install_mise() {
+  if command -v mise >/dev/null; then return 0; fi
+  curl -fsSL https://mise.run | sh
+}
+
+install_tools() {
+  install_mise
+  run_mise install
+}
+
+upgrade_tools() {
+  install_mise
+  run_mise self-update --yes
+  run_mise install
+  run_mise upgrade
+}
+
+########
+# Auth #
+########
+
+GITLAB_HOST="git.rgnets.com"
+
+# Call $1 for each tool that needs a sign-in, with its name, status command, and sign-in command.
+# opencode is not here, because it has no status command.
+each_auth_tool() {
+  "$1" gh "gh auth status" "gh auth login"
+  "$1" glab "glab auth status --hostname $GITLAB_HOST" "glab auth login --hostname $GITLAB_HOST"
+  "$1" claude "claude auth status --text" "claude auth login"
+  "$1" codex "codex login status" "codex login --device-auth"
+  "$1" agy "agy login --status" "agy login --no-browser"
+}
+
+# Whether tool $1 is signed in, by its status command $2.
+signed_in() {
+  command -v "$1" >/dev/null && sh -c "$2" >/dev/null 2>&1 </dev/null
+}
+
+# Each of these gets the arguments that `each_auth_tool` gives, and adds a tool that is not
+# signed in to NEED_AUTH.
+
+auth_note_one() {
+  if ! signed_in "$1" "$2"; then NEED_AUTH="$NEED_AUTH $1"; fi
+}
+
+auth_show_one() {
+  if signed_in "$1" "$2"; then
+    echo "$1: signed in"
+    return 0
+  fi
+  NEED_AUTH="$NEED_AUTH $1"
+  if command -v "$1" >/dev/null; then
+    echo "$1: not signed in"
+  else
+    echo "$1: not installed"
+  fi
+}
+
+auth_login_one() {
+  if signed_in "$1" "$2"; then return 0; fi
+  printf '\n==> %s: %s\n' "$1" "$3"
+  # A failed or skipped sign-in must not stop the others.
+  sh -c "$3" || true
+}
+
+# Never asks for input, so that an unattended install can end with it.
+auth_warn() {
+  NEED_AUTH=""
+  each_auth_tool auth_note_one
+  if [ -z "$NEED_AUTH" ]; then return 0; fi
+  echo "WARNING: Not signed in:$NEED_AUTH. To sign in, run: dotfiles auth"
+}
+
+auth_check() {
+  NEED_AUTH=""
+  each_auth_tool auth_show_one
+  [ -z "$NEED_AUTH" ]
+}
+
+auth_login() {
+  each_auth_tool auth_login_one
+  echo
+  auth_check
+}
+
+#######
+# GUI #
+#######
+
+# The GUI apps come from their vendors, not from mise.
+GUI_APPS="alacritty chrome herdr vscode"
+
+detect_os() {
+  OS=$(uname -s)
+  if [ "$OS" = Linux ] && [ -r /etc/os-release ]; then
+    # shellcheck source=/dev/null
+    OS=$(. /etc/os-release && echo "$ID")
+  fi
+  case "$OS" in
+    Darwin) OS=macos ;;
+    debian | ubuntu | fedora) ;;
+    *)
+      echo "Unsupported OS for the GUI apps: $OS" >&2
+      exit 1
+      ;;
+  esac
+}
+
+# Whether an app is here already, by its command $1 or its macOS app name $2. Says which.
+installed() {
+  if command -v "$1" >/dev/null || [ -d "/Applications/$2.app" ]; then
+    echo "Installed:   $2"
+    return 0
+  fi
+  echo "Installing:  $2"
+  return 1
+}
+
+# Download a DMG and copy the app inside it into /Applications.
+install_dmg() {
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/app.dmg" "$1"
+  mkdir "$tmp/dmg"
+  hdiutil attach -quiet -nobrowse -mountpoint "$tmp/dmg" "$tmp/app.dmg"
+  cp -R "$tmp/dmg/$2" /Applications/
+  hdiutil detach -quiet "$tmp/dmg"
+  rm -rf "$tmp"
+}
+
+install_alacritty() {
+  if installed alacritty Alacritty; then return; fi
+  case "$OS" in
+    macos)
+      # Homebrew disabled the cask because the app is unsigned, so use the DMG.
+      url=$(curl -fsSL https://api.github.com/repos/alacritty/alacritty/releases/latest \
+        | grep -o 'https://[^"]*\.dmg')
+      install_dmg "$url" Alacritty.app
+      ;;
+    debian | ubuntu)
+      sudo apt-get update
+      sudo apt-get install -y alacritty
+      ;;
+    fedora) sudo dnf install -y alacritty ;;
+  esac
+}
+
+install_chrome() {
+  if installed google-chrome "Google Chrome"; then return; fi
+  case "$OS" in
+    macos)
+      # Chrome updates itself (Keystone), so the plain download is fine.
+      install_dmg https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg \
+        "Google Chrome.app"
+      ;;
+    debian | ubuntu)
+      # The package adds Google's apt repo, so Chrome updates with the system.
+      tmp=$(mktemp -d)
+      chmod 755 "$tmp"  # apt downloads as the _apt user, which must read the file
+      curl -fsSL -o "$tmp/chrome.deb" \
+        https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+      sudo apt-get install -y "$tmp/chrome.deb"
+      rm -rf "$tmp"
+      ;;
+    fedora)
+      # Fedora's third-party repo carries Google's own RPM.
+      sudo dnf install -y fedora-workstation-repositories
+      sudo dnf config-manager setopt google-chrome.enabled=1
+      sudo dnf install -y google-chrome-stable
+      ;;
+  esac
+}
+
+install_herdr() {
+  # The app goes into the home directory, with `herdr-app` in `~/.local/bin`.
+  if installed herdr-app Herdr; then return; fi
+  curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+}
+
+install_vscode() {
+  if installed code "Visual Studio Code"; then return; fi
+  case "$OS" in
+    macos)
+      # VS Code updates itself, so the plain download is fine.
+      tmp=$(mktemp -d)
+      curl -fsSL -o "$tmp/vscode.zip" \
+        https://update.code.visualstudio.com/latest/darwin-universal/stable
+      ditto -x -k "$tmp/vscode.zip" /Applications/
+      rm -rf "$tmp"
+      ;;
+    debian | ubuntu)
+      sudo install -d -m 755 /etc/apt/keyrings
+      curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+        | sudo tee /etc/apt/keyrings/microsoft.asc >/dev/null
+      sudo tee /etc/apt/sources.list.d/vscode.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://packages.microsoft.com/repos/code
+Suites: stable
+Components: main
+Architectures: amd64,arm64,armhf
+Signed-By: /etc/apt/keyrings/microsoft.asc
+EOF
+      sudo apt-get update
+      sudo apt-get install -y code
+      ;;
+    fedora)
+      sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
+      sudo tee /etc/yum.repos.d/vscode.repo >/dev/null <<'EOF'
+[code]
+name=Visual Studio Code
+baseurl=https://packages.microsoft.com/yumrepos/vscode
+enabled=1
+gpgcheck=1
+gpgkey=https://packages.microsoft.com/keys/microsoft.asc
+EOF
+      sudo dnf install -y code
+      ;;
+  esac
+}
+
+install_gui() {
+  detect_os
+  for app in $GUI_APPS; do
+    "install_$app"
+  done
+}
+
+############
+# Commands #
+############
+
+update() {
+  # Pull, then start again, so that the new version of this script does the rest.
+  if [ -z "$DOTFILES_PULLED" ]; then
+    git pull --ff-only
+    DOTFILES_PULLED=1 exec ./dotfiles update
+  fi
+
+  link_dotfiles
+  upgrade_tools
+  auth_warn
+}
+
+# Go to the checkout. $0 can be a link to this script, as `~/.local/bin/dotfiles` is.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case "$target" in
+    /*) self=$target ;;
+    *) self=$(dirname "$self")/$target ;;
+  esac
+done
+cd "$(dirname "$self")"
+SRC=$(pwd -P)/src
+
+# A new machine has neither of these on PATH until a shell loads `.commonenv`.
+PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
+
+case "$*" in
+  install)
+    link_dotfiles
+    install_tools
+    auth_warn
+    ;;
+  "install gui")
+    link_dotfiles
+    install_tools
+    install_gui
+    auth_warn
+    ;;
+  update | upgrade) update ;;
+  auth) auth_login ;;
+  "auth check") auth_check ;;
+  *) usage ;;
+esac

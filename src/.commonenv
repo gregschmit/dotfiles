@@ -11,6 +11,9 @@ export EDITOR=vim
 # Ensure non-interactive bash subshells source this file.
 export BASH_ENV="$HOME/.commonenv"
 
+# mise updates agy. Its own updater would overwrite the copy that mise manages.
+export AGY_CLI_DISABLE_AUTO_UPDATE=true
+
 #######################
 # Path/Source Helpers #
 #######################
@@ -60,9 +63,6 @@ eval_if_exists() {
 
 # XDG
 path_prepend "$HOME/.local/bin"
-
-# opencode
-path_prepend "$HOME/.opencode/bin"
 
 # oMLX
 path_prepend "$HOME/.omlx/bin"

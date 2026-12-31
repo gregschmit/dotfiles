@@ -2,6 +2,8 @@
 node = "lts"
 perl = "latest"
 yarn = "1"  # Classic, as brew ships it; berry projects pin their own via packageManager.
+rust = "stable"  # The channel, not a version, so rustup's default toolchain stays in step.
+uv = "latest"
 gh = "latest"
 glab = "latest"
 neovim = "latest"
@@ -11,9 +13,16 @@ tmux = "latest"
 "github:Guitarbum722/align" = "latest"
 "github:anycable/anycable-go" = "latest"
 
+# Agents
+claude = "latest"
+codex = "latest"
+agy = "latest"
+"github:anomalyco/opencode" = "latest"  # Not the registry's npm package: this has provenance.
+
 [settings]
 python.uv_venv_auto = true
-idiomatic_version_file_enable_tools = ["ruby", "node", "python", "java"]
+# rust: without it, the shims ignore a project's `rust-toolchain.toml`.
+idiomatic_version_file_enable_tools = ["ruby", "node", "python", "java", "rust"]
 
 [settings.ruby]
 compile = false
