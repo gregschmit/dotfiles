@@ -2,11 +2,10 @@
   "permissions": {
     "allow": [
       "Read(~/.agents/**)",
-      "Read(~/git/dotfiles)",
+      "Read(~/git/**)",
       "Bash(bin/rails *)",
       "Bash(agy *)",
       "Bash(codex *)",
-      "Bash(gemini *)",
       "Bash(git *)",
       "Bash(ruby *)",
       "WebSearch"
