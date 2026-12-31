@@ -1,91 +1,13 @@
-# What m8r does with these dotfiles, where it manages its account: see "Tools" in m8r's README.
-# Each command runs in a login shell of its own, so `.commonenv` gives it the PATH.
+# What m8r needs to know of these dotfiles: see "Tools" in m8r's README.
 
-# Where the repos are. It wins over m8r's own setting.
+# Where the repos are.
 repos_dir = "~/git"
 
-# Runs in this checkout after each pull.
-install = "./install"
+# The commands that see to the tools. Each runs in a login shell of its own.
+install = "./dotfiles install"
+update = "dotfiles update auto"
+auth = "dotfiles auth"
+auth_check = "dotfiles auth check"
 
-# A tool: `install` runs when `version` fails, and `update` when it succeeds. `login` runs in
-# a terminal, and `status` succeeds when the tool is signed in.
-
-# Its help names no version flag, so this asks only whether it's there.
-[[tools]]
-name = "agy"
-install = "install_tool antigravity"
-update = "agy update"
-version = "command -v agy"
-login = "agy login --no-browser"
-status = "agy login --status"
-
-[[tools]]
-name = "claude"
-install = "install_tool claude"
-update = "claude update"
-version = "claude --version"
-login = "claude auth login"
-status = "claude auth status --text"
-
-[[tools]]
-name = "codex"
-install = "install_tool codex"
-update = "codex update"
-version = "codex --version"
-login = "codex login --device-auth"
-status = "codex login status"
-
-# Its installer installs the newest again, so it has no `update`.
-[[tools]]
-name = "herdr"
-install = "install_tool herdr"
-
-# Before mise: `mise install` needs uvx for its pipx tools.
-[[tools]]
-name = "uv"
-install = "install_tool uv"
-update = "uv self update"
-version = "uv --version"
-
-[[tools]]
-name = "mise"
-install = "install_tool mise"
-update = "mise self-update --yes"
-version = "mise --version"
-
-[[tools]]
-name = "opencode"
-install = "install_tool opencode"
-update = "opencode upgrade"
-version = "opencode --version"
-login = "opencode auth login"
-
-[[tools]]
-name = "rustup"
-install = "install_tool rustup"
-update = "rustup update"
-version = "rustup --version"
-
-# mise has these two, from `.config/mise/config.toml`.
-[[tools]]
-name = "gh"
-install = "mise install gh"
-update = "mise upgrade gh"
-version = "gh --version"
-login = "gh auth login"
-status = "gh auth status"
-
-[[tools]]
-name = "glab"
-install = "mise install glab"
-update = "mise upgrade glab"
-version = "glab --version"
-login = "glab auth login"
-status = "glab auth status --all"
-
-# A task here is a builtin task of m8r: it keeps the task by its name, and this file wins
-# where it speaks. `update tools` is m8r's own task, the update of the tools with nobody
-# there, and only its `schedule` and `enabled` can be set.
-[[tasks]]
-name = "update tools"
-schedule = "every day at 04:00"
+# The tools that an agent can be.
+tools = ["agy", "claude", "codex", "opencode"]
