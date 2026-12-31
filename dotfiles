@@ -469,6 +469,11 @@ newer_than() {
   [ -n "$(find "$1" -prune -mmin "-$2" 2>/dev/null)" ]
 }
 
+# Is file or directory $1 more than $2 minutes old? Not if it is missing.
+older_than() {
+  [ -n "$(find "$1" -prune -mmin "+$2" 2>/dev/null)" ]
+}
+
 # Is the network up? GitHub has this repo and most of the tools.
 online() {
   curl -fsS -m 10 -o /dev/null https://github.com
@@ -492,7 +497,7 @@ auto_update() {
   if newer_than "$STATE/checked" 30; then return 0; fi
 
   # mkdir is atomic, so only one check runs. A lock older than 2 hours is from a run that died.
-  if ! newer_than "$STATE/lock" 120; then rmdir "$STATE/lock" 2>/dev/null || true; fi
+  if older_than "$STATE/lock" 120; then rmdir "$STATE/lock" 2>/dev/null || true; fi
   if ! mkdir "$STATE/lock" 2>/dev/null; then return 0; fi
   trap 'rmdir "$STATE/lock"' EXIT
   touch "$STATE/checked"
