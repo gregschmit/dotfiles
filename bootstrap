@@ -1,0 +1,219 @@
+#!/bin/sh
+
+# Set up a new computer: install what the dotfiles need, make an SSH key, clone this repo, and
+# run its install. It is safe to run again.
+#
+#   curl -fsSL https://raw.githubusercontent.com/gregschmit/dotfiles/master/bootstrap | sh
+
+set -e
+
+# If you forked the repo, name your fork here.
+REPO="gregschmit/dotfiles"
+DIR="$HOME/git/dotfiles"
+# `src/.gitconfig` signs commits with this key.
+KEY="$HOME/.ssh/id_ed25519"
+SIGNERS="src/.config/git/allowed_signers"
+
+fail() {
+  echo "ERROR: $1" >&2
+  exit 1
+}
+
+step() {
+  printf '\n==> %s\n' "$1"
+}
+
+# Ask question $1. The answer goes into REPLY; an empty answer gives $2.
+ask() {
+  printf '%s ' "$1"
+  read -r REPLY || REPLY=""
+  if [ -z "$REPLY" ]; then REPLY=$2; fi
+}
+
+# Ask yes-or-no question $1. $2 is the default answer, y or n.
+confirm() {
+  if [ "$2" = y ]; then
+    ask "$1 [Y/n]" y
+  else
+    ask "$1 [y/N]" n
+  fi
+  case "$REPLY" in
+    [Yy]*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+as_root() {
+  if [ "$(id -u)" = 0 ]; then
+    "$@"
+  elif command -v sudo >/dev/null; then
+    sudo "$@"
+  else
+    fail "This step needs root. Install sudo, or run this script as root."
+  fi
+}
+
+detect_os() {
+  OS=$(uname -s)
+  if [ "$OS" = Linux ] && [ -r /etc/os-release ]; then
+    # shellcheck source=/dev/null
+    OS=$(. /etc/os-release && echo "$ID")
+  fi
+  case "$OS" in
+    Darwin) OS=macos ;;
+    debian | ubuntu | fedora) ;;
+    *) fail "Unsupported OS: $OS" ;;
+  esac
+}
+
+install_prereqs() {
+  step "Prerequisites"
+  case "$OS" in
+    macos)
+      # macOS has the rest. git and the C compiler come with Apple's command line tools.
+      until xcode-select -p >/dev/null 2>&1; do
+        xcode-select --install >/dev/null 2>&1 || true
+        ask "Install the command line tools in the window that opened. Press Enter when done."
+      done
+      echo "macOS has them."
+      ;;
+    debian | ubuntu)
+      # node needs libatomic, and rust needs a linker.
+      as_root apt-get update
+      as_root apt-get install -y build-essential ca-certificates curl git libatomic1 \
+        openssh-client sqlite3 vim zsh
+      ;;
+    fedora)
+      as_root dnf install -y curl gcc gcc-c++ git gzip libatomic make openssh-clients sqlite \
+        tar vim-enhanced zsh
+      ;;
+  esac
+}
+
+host_name() {
+  if [ "$OS" = macos ]; then
+    scutil --get LocalHostName 2>/dev/null || uname -n
+  else
+    uname -n
+  fi
+}
+
+set_host_name() {
+  if [ "$OS" = macos ]; then
+    as_root scutil --set ComputerName "$1"
+    as_root scutil --set LocalHostName "$1"
+    as_root scutil --set HostName "$1"
+  else
+    as_root hostnamectl set-hostname "$1"
+    # Debian and Ubuntu name the host here too, and sudo complains when the two differ.
+    as_root sed -i "s/^127\.0\.1\.1[[:space:]].*/127.0.1.1\t$1/" /etc/hosts
+  fi
+}
+
+# Sets HOST. The key carries this name, and an installer's default name tells you nothing.
+choose_host_name() {
+  HOST=$(host_name)
+  HOST=${HOST%%.*}
+  echo "This computer's name is \"$HOST\". The new key carries that name, so that you can tell"
+  echo "this computer's key from your others."
+  while true; do
+    ask "New name (press Enter to keep \"$HOST\"):" "$HOST"
+    case "$REPLY" in
+      *[!A-Za-z0-9-]* | -*) echo "Use only letters, digits, and hyphens." ;;
+      *) break ;;
+    esac
+  done
+  if [ "$REPLY" != "$HOST" ]; then
+    set_host_name "$REPLY"
+    HOST=$REPLY
+  fi
+}
+
+make_ssh_key() {
+  step "SSH key"
+  if [ -f "$KEY" ]; then
+    echo "Found $KEY, so there is no new key to make."
+    return 0
+  fi
+
+  choose_host_name
+  mkdir -p "$HOME/.ssh"
+  chmod 700 "$HOME/.ssh"
+  ssh-keygen -t ed25519 -C "$(id -un)@$HOST" -f "$KEY"
+
+  echo
+  echo "Add this key to GitHub two times, as an authentication key and as a signing key:"
+  echo "  https://github.com/settings/ssh/new"
+  echo
+  cat "$KEY.pub"
+  echo
+  ask "Press Enter to continue."
+}
+
+clone_repo() {
+  step "Dotfiles"
+  if [ -d "$DIR" ]; then
+    echo "Found $DIR, so there is nothing to clone."
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$DIR")"
+  # HTTPS needs no key, so the clone works before the key is on GitHub.
+  git clone "https://github.com/$REPO.git" "$DIR"
+  git -C "$DIR" remote set-url origin "git@github.com:$REPO.git"
+}
+
+allow_key() {
+  step "Commit signing"
+  signers="$DIR/$SIGNERS"
+  email=$(git config -f "$DIR/src/.gitconfig" user.email 2>/dev/null || true)
+  if [ ! -f "$signers" ] || [ ! -f "$KEY.pub" ] || [ -z "$email" ]; then
+    echo "This repo sets no signing key, so there is nothing to do."
+    return 0
+  fi
+  if grep -qF "$(cut -d ' ' -f 2 "$KEY.pub")" "$signers"; then
+    echo "$SIGNERS has this computer's key."
+    return 0
+  fi
+
+  echo "git signs your commits with this computer's key. It trusts a signature only when the key"
+  echo "is in $SIGNERS."
+  if confirm "Add the key to that file?" y; then
+    printf '%s %s\n' "$email" "$(cat "$KEY.pub")" >>"$signers"
+    echo "Added. Commit and push that change when the key is on GitHub."
+  fi
+}
+
+run_install() {
+  step "Install"
+  echo "The install replaces the dotfiles in your home directory with links into $DIR."
+  cd "$DIR"
+  if confirm "Install the GUI apps too? They are for a computer with a screen." n; then
+    ./dotfiles install gui
+  else
+    ./dotfiles install
+  fi
+
+  echo
+  echo "Done. Open a new terminal to load the new shell setup."
+}
+
+main() {
+  detect_os
+  install_prereqs
+  make_ssh_key
+  clone_repo
+  allow_key
+  run_install
+}
+
+# Everything runs from this last block, so that a download that stops halfway runs nothing.
+# The questions need the terminal. With `curl | sh`, stdin is this script, so only `main` gets the
+# terminal: the shell must still find the end of the script on stdin.
+if [ -t 0 ]; then
+  main
+elif (exec </dev/tty) 2>/dev/null; then
+  main </dev/tty
+else
+  fail "This script asks questions, so it needs a terminal."
+fi

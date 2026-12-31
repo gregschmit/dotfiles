@@ -34,24 +34,31 @@ It also installs the tools:
 
 ## Installation
 
-- Install git, curl, Vim, SQLite, and zsh.
-- If you're not me, you should fork this repo first to make your own personal adjustments.
-- Clone the repo somewhere. I always have a `~/git` directory, so I end up cloning to
-  `~/git/dotfiles`. You can also track upstream to keep things up to date:
+On a new computer with macOS, Debian, Ubuntu, or Fedora, run:
 
 ```sh
-git clone git@github.com:<username>/dotfiles
-cd dotfiles
-git remote add upstream https://github.com/gregschmit/dotfiles
-git fetch upstream
+curl -fsSL https://raw.githubusercontent.com/gregschmit/dotfiles/master/bootstrap | sh
 ```
 
-- If you're not me, change `src/.gitconfig` and `src/.config/git/allowed_signers` to match your
-  setup (name, email, signing key), or delete them. Until you do, `dotfiles install` stops before
-  it changes anything, unless `origin` is this repo.
-- If you're not me, change the tools in `src/.config/mise/config.toml`, and `GITLAB_HOST` in
-  `dotfiles`, to match your setup.
-- Run `./dotfiles install`. On a machine with a screen, run `./dotfiles install gui`.
+If the computer has no curl, use `wget -qO-` in place of `curl -fsSL`.
+
+[`bootstrap`](bootstrap) asks before each choice, and it is safe to run again. It does these steps:
+
+1. It installs what the dotfiles need, from the system's packages.
+2. It makes an SSH key. First it asks if the computer's name is right, because the key carries
+   that name.
+3. It clones this repo to `~/git/dotfiles`.
+4. It offers to add the key to `allowed_signers`, so that git trusts the commits that this
+   computer signs.
+5. It runs `dotfiles install`, with the GUI apps if you want them.
+
+If you're not me, fork this repo and make these changes before you run your fork's `bootstrap`:
+
+- Set `REPO` in `bootstrap`, and the URL above, to your fork.
+- Change `src/.gitconfig` and `src/.config/git/allowed_signers` to match your setup (name, email,
+  signing key), or delete them. Until you do, `dotfiles install` stops before it changes anything.
+- Change the tools in `src/.config/mise/config.toml`, and `GITLAB_HOST` in `dotfiles`, to match
+  your setup.
 
 > [!WARNING]
 > `dotfiles install` deletes (`rm -rf`) each existing file or directory it replaces, including all
