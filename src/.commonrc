@@ -60,10 +60,11 @@ dotfiles_auto_update() {
   # A root shell that kept this home (`sudo -s`) would leave root's files in it.
   if [ ! -O "$HOME" ]; then return 0; fi
 
-  # The background run leaves a note when it changed the dotfiles or failed.
-  if [ -f "$_dotfiles_note" ]; then
-    cat "$_dotfiles_note"
-    rm -f "$_dotfiles_note"
+  # Each background check leaves a note with its result. Take the note before showing it, so
+  # that a note that comes at the same time is not lost.
+  if [ -f "$_dotfiles_note" ] && mv "$_dotfiles_note" "$_dotfiles_note.$$" 2>/dev/null; then
+    cat "$_dotfiles_note.$$"
+    rm -f "$_dotfiles_note.$$"
   fi
 
   if [ "$SECONDS" -lt "${_dotfiles_next_check:-0}" ]; then return 0; fi

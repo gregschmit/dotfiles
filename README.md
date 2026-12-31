@@ -85,9 +85,14 @@ The tools with a sign-in are gh, glab, Claude Code, Codex, and Antigravity. If t
 `update` still upgrades the tools, and it ends with a warning about the pull.
 
 The environment keeps itself up to date. At a prompt, at most once every 30 minutes, the shell
-starts `dotfiles update auto` in the background. If that update changed the dotfiles, or if it
-failed, the next prompt says so. Its output is in `~/.local/state/dotfiles/update.log`. To turn
-this off on one computer, put `export DOTFILES_AUTO_UPDATE=0` in `~/.localenv`.
+starts `dotfiles update auto` in the background. The next prompt shows the result in one line:
+no update was needed, an update is running, or how the update ended. The update's output is in
+`~/.local/state/dotfiles/update.log`. To check now, run `dotfiles update auto` in a terminal. To
+make the next check update, delete `~/.local/state/dotfiles`. To turn all of this off on one
+computer, put `export DOTFILES_AUTO_UPDATE=0` in `~/.localenv`.
+
+Each line that `dotfiles` prints itself starts with `dotfiles:`, to tell it from the output of
+the tools.
 
 ## Taking pieces one at a time
 

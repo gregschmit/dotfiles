@@ -22,6 +22,11 @@ EOF
   exit 1
 }
 
+# Print a line of this script's own. The prefix tells it from the output of the tools.
+say() {
+  echo "dotfiles: $*"
+}
+
 ############
 # Dotfiles #
 ############
@@ -43,18 +48,18 @@ check_identity() {
   done
   if [ -z "$found" ]; then return 0; fi
 
-  echo "ERROR: This is not a clone of gregschmit/dotfiles, but these files still have the git"
-  echo "identity of its owner ($IDENTITY_NAME):"
-  for f in $found; do echo "  $f"; done
-  echo "Change them to match your setup (name, email, signing key), or delete them. Then run"
-  echo "\`dotfiles install\` again. Nothing was installed."
+  say "ERROR: This is not a clone of gregschmit/dotfiles, but these files still have the git"
+  say "identity of its owner ($IDENTITY_NAME):"
+  for f in $found; do say "  $f"; done
+  say "Change them to match your setup (name, email, signing key), or delete them. Then run"
+  say "\`dotfiles install\` again. Nothing was installed."
   exit 1
 }
 
 # Symlink $2 -> $1, after removing what is at $2. Silent when the link is right already.
 install_symlink() {
   if [ -L "$2" ] && [ "$(readlink "$2")" = "$1" ]; then return 0; fi
-  echo "Symlinking:  $2 -> $1"
+  say "Symlinking:  $2 -> $1"
   rm -rf "$2"
   ln -s "$1" "$2"
 }
@@ -66,7 +71,7 @@ remove_dead_links() {
     if [ ! -L "$link" ] || [ -e "$link" ]; then continue; fi
     case "$(readlink "$link")" in
       "$SRC"/*)
-        echo "Removing:    $link (dead link)"
+        say "Removing:    $link (dead link)"
         rm "$link"
         ;;
     esac
@@ -113,10 +118,10 @@ install_dir() {
 
     # If a previous install symlinked this dir, remove the symlink and warn.
     if [ -L "$home_dir" ]; then
-      echo "Found existing symlink!"
-      echo "Removing:    $home_dir symlink"
+      say "Found existing symlink!"
+      say "Removing:    $home_dir symlink"
       rm -rf "$home_dir"
-      echo "WARNING: Move any untracked files out of the dotfiles tree and re-run this script."
+      say "WARNING: Move any untracked files out of the dotfiles tree and re-run this script."
       exit 1
     fi
 
@@ -207,20 +212,21 @@ auth_note_one() {
 
 auth_show_one() {
   if signed_in "$1" "$2"; then
-    echo "$1: signed in"
+    say "$1: signed in"
     return 0
   fi
   NEED_AUTH="$NEED_AUTH $1"
   if command -v "$1" >/dev/null; then
-    echo "$1: not signed in"
+    say "$1: not signed in"
   else
-    echo "$1: not installed"
+    say "$1: not installed"
   fi
 }
 
 auth_login_one() {
   if signed_in "$1" "$2"; then return 0; fi
-  printf '\n==> %s: %s\n' "$1" "$3"
+  echo
+  say "$1: not signed in. Running: $3"
   # A failed or skipped sign-in must not stop the others.
   sh -c "$3" || true
 }
@@ -230,7 +236,7 @@ auth_warn() {
   NEED_AUTH=""
   each_auth_tool auth_note_one
   if [ -z "$NEED_AUTH" ]; then return 0; fi
-  echo "WARNING: Not signed in:$NEED_AUTH. To sign in, run: dotfiles auth"
+  say "WARNING: Not signed in:$NEED_AUTH. To sign in, run: dotfiles auth"
 }
 
 auth_check() {
@@ -262,7 +268,7 @@ detect_os() {
     Darwin) OS=macos ;;
     debian | ubuntu | fedora) ;;
     *)
-      echo "Unsupported OS for the GUI apps: $OS" >&2
+      say "ERROR: Unsupported OS for the GUI apps: $OS" >&2
       exit 1
       ;;
   esac
@@ -271,10 +277,10 @@ detect_os() {
 # Whether an app is here already, by its command $1 or its macOS app name $2. Says which.
 installed() {
   if command -v "$1" >/dev/null || [ -d "/Applications/$2.app" ]; then
-    echo "Installed:   $2"
+    say "Installed:   $2"
     return 0
   fi
-  echo "Installing:  $2"
+  say "Installing:  $2"
   return 1
 }
 
@@ -460,7 +466,7 @@ update() {
   upgrade_tools
   auth_warn
   if [ "$DOTFILES_PULLED" = no ]; then
-    echo "WARNING: The pull failed, so only the tools updated."
+    say "WARNING: The pull failed, so only the tools updated."
   fi
 }
 
@@ -488,13 +494,20 @@ new_commits() {
     git merge-base --is-ancestor "$head" "$upstream"
 }
 
+# Give the result to the person: at once in a terminal, or else in a note that the shell shows at
+# the next prompt.
+tell() {
+  if [ -t 1 ]; then say "$1"; else say "$1" >"$STATE/note"; fi
+}
+
 # Update if the repo has new commits, or if a day has passed since the last update. The shell
-# starts this in the background (see `src/.commonrc`), so it must not use the terminal.
+# starts this in the background (see `src/.commonrc`), so it never asks for input, and the
+# update's output goes to a log. A person can run it in a terminal to check now.
 auto_update() {
   mkdir -p "$STATE"
 
-  # One check each 30 minutes, however many shells ask.
-  if newer_than "$STATE/checked" 30; then return 0; fi
+  # One background check each 30 minutes, however many shells ask.
+  if [ ! -t 1 ] && newer_than "$STATE/checked" 30; then return 0; fi
 
   # mkdir is atomic, so only one check runs. A lock older than 2 hours is from a run that died.
   if older_than "$STATE/lock" 120; then rmdir "$STATE/lock" 2>/dev/null || true; fi
@@ -502,8 +515,13 @@ auto_update() {
   trap 'rmdir "$STATE/lock"' EXIT
   touch "$STATE/checked"
 
-  # Ctrl-C at the prompt, or the terminal closing, must not stop an update halfway.
-  trap '' INT HUP QUIT
+  if [ -t 1 ]; then
+    # Not every sh runs the EXIT trap when a signal stops it, so make Ctrl-C an exit.
+    trap 'exit 130' INT HUP TERM
+  else
+    # Ctrl-C at the prompt, or the terminal closing, must not stop a background update halfway.
+    trap '' INT HUP QUIT
+  fi
   # git must fail, not ask, when it needs a password or a passphrase.
   export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
 
@@ -511,22 +529,28 @@ auto_update() {
   if ! newer_than "$STATE/updated" 1440; then due=yes; fi
   if git fetch --quiet; then
     if new_commits; then due=yes; fi
-  elif [ -n "$due" ] && ! online; then
-    # With no network, stop here. The next check tries again.
+    if [ -z "$due" ]; then
+      tell "No update needed."
+      return 0
+    fi
+  elif [ -z "$due" ] || ! online; then
+    # The fetch failed. With no update due, or with no network, stop here. The next check tries
+    # again.
     return 0
   fi
-  if [ -z "$due" ]; then return 0; fi
 
-  # The shell shows the note at the next prompt.
   local before log="$STATE/update.log"
   before=$(git rev-parse HEAD)
+  tell "An update is running. See $log"
   pull >"$log" 2>&1
   if ! ./dotfiles update >>"$log" 2>&1; then
-    echo "dotfiles: the update failed. See $log" >"$STATE/note"
+    tell "The update failed. See $log"
   elif [ "$DOTFILES_PULLED" = no ]; then
-    echo "dotfiles: the pull failed, so only the tools updated. See $log" >"$STATE/note"
+    tell "The pull failed, so only the tools updated. See $log"
   elif [ "$(git rev-parse HEAD)" != "$before" ]; then
-    git log -1 --format='dotfiles: updated to %h (%s)' >"$STATE/note"
+    tell "Updated to $(git log -1 --format='%h (%s)')"
+  else
+    tell "The update is done. See $log"
   fi
 }
 
