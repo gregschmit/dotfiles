@@ -47,4 +47,38 @@ elif [ -n "$BASH_VERSION" ]; then
   eval_if_exists uvx --generate-shell-completion bash
 fi
 
+###############
+# Auto Update #
+###############
+
+# Keep the dotfiles and the tools up to date. At a prompt, at most once every 30 minutes, start
+# `dotfiles update auto` in the background. To turn this off, set DOTFILES_AUTO_UPDATE=0.
+_dotfiles_note="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/note"
+# shellcheck disable=SC3028,SC3067  # bash and zsh both have `-O` and SECONDS.
+dotfiles_auto_update() {
+  if [ "${DOTFILES_AUTO_UPDATE:-1}" = 0 ]; then return 0; fi
+  # A root shell that kept this home (`sudo -s`) would leave root's files in it.
+  if [ ! -O "$HOME" ]; then return 0; fi
+
+  # The background run leaves a note when it changed the dotfiles or failed.
+  if [ -f "$_dotfiles_note" ]; then
+    cat "$_dotfiles_note"
+    rm -f "$_dotfiles_note"
+  fi
+
+  if [ "$SECONDS" -lt "${_dotfiles_next_check:-0}" ]; then return 0; fi
+  _dotfiles_next_check=$((SECONDS + 1800))
+  # In a subshell, so that this shell does not list the job or print lines about it.
+  (dotfiles update auto </dev/null >/dev/null 2>&1 &)
+}
+if [ -n "$ZSH_VERSION" ]; then
+  autoload -Uz add-zsh-hook
+  add-zsh-hook precmd dotfiles_auto_update
+elif [ -n "$BASH_VERSION" ]; then
+  case "$PROMPT_COMMAND" in
+    *dotfiles_auto_update*) ;;
+    *) PROMPT_COMMAND="dotfiles_auto_update${PROMPT_COMMAND:+; $PROMPT_COMMAND}" ;;
+  esac
+fi
+
 true

@@ -158,9 +158,10 @@ clone_repo() {
   fi
 
   mkdir -p "$(dirname "$DIR")"
-  # HTTPS needs no key, so the clone works before the key is on GitHub.
+  # Fetch over HTTPS, which needs no key: the clone works before the key is on GitHub, and the
+  # auto update can pull in the background. Push over SSH.
   git clone "https://github.com/$REPO.git" "$DIR"
-  git -C "$DIR" remote set-url origin "git@github.com:$REPO.git"
+  git -C "$DIR" remote set-url --push origin "git@github.com:$REPO.git"
 }
 
 allow_key() {

@@ -75,11 +75,18 @@ The install puts `dotfiles` on your `PATH`. Each command is safe to run again.
 | `dotfiles install gui` | The same, and the GUI apps that are missing.                 |
 | `dotfiles update`      | Pulls this repo, links the dotfiles, and upgrades the tools. |
 | `dotfiles upgrade`     | The same as `update`.                                        |
+| `dotfiles update auto` | Updates if the repo has new commits, or if a day has passed. |
 | `dotfiles auth`        | Signs in to each tool that is not signed in.                 |
 | `dotfiles auth check`  | Shows which tools are signed in.                             |
 
 `install` and `update` never ask for input. They end with a warning if a tool is not signed in.
-The tools with a sign-in are gh, glab, Claude Code, Codex, and Antigravity.
+The tools with a sign-in are gh, glab, Claude Code, Codex, and Antigravity. If the pull fails,
+`update` still upgrades the tools, and it ends with a warning about the pull.
+
+The environment keeps itself up to date. At a prompt, at most once every 30 minutes, the shell
+starts `dotfiles update auto` in the background. If that update changed the dotfiles, or if it
+failed, the next prompt says so. Its output is in `~/.local/state/dotfiles/update.log`. To turn
+this off, set `DOTFILES_AUTO_UPDATE=0`.
 
 ## Taking pieces one at a time
 

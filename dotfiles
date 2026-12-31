@@ -14,6 +14,8 @@ Usage: dotfiles install [gui]  Link the dotfiles and install the tools that are 
                                With gui, install the GUI apps too.
        dotfiles update         Pull this repo, link the dotfiles, and upgrade the tools.
        dotfiles upgrade        The same as update.
+       dotfiles update auto    Update if the repo has new commits, or if a day has passed.
+                               The shell starts this in the background.
        dotfiles auth           Sign in to each tool that is not signed in.
        dotfiles auth check     Show which tools are signed in.
 EOF
@@ -433,16 +435,94 @@ install_gui() {
 # Commands #
 ############
 
+# The auto update keeps its stamps, lock, log, and note here.
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
+
+# Pull, and put the result in DOTFILES_PULLED: yes or no. A failed pull does not stop the update,
+# because the tools can still update. One cause is an SSH key that needs its passphrase.
+pull() {
+  DOTFILES_PULLED=yes
+  git pull --ff-only || DOTFILES_PULLED=no
+  export DOTFILES_PULLED
+  # The stamp's time is the time of this try. Its content is the commit that the try was for.
+  mkdir -p "$STATE"
+  git rev-parse '@{upstream}' >"$STATE/updated" 2>/dev/null || true
+}
+
 update() {
   # Pull, then start again, so that the new version of this script does the rest.
   if [ -z "$DOTFILES_PULLED" ]; then
-    git pull --ff-only
-    DOTFILES_PULLED=1 exec ./dotfiles update
+    pull
+    exec ./dotfiles update
   fi
 
   link_dotfiles
   upgrade_tools
   auth_warn
+  if [ "$DOTFILES_PULLED" = no ]; then
+    echo "WARNING: The pull failed, so only the tools updated."
+  fi
+}
+
+# Is file or directory $1 less than $2 minutes old?
+newer_than() {
+  [ -n "$(find "$1" -prune -mmin "-$2" 2>/dev/null)" ]
+}
+
+# Is the network up? GitHub has this repo and most of the tools.
+online() {
+  curl -fsS -m 10 -o /dev/null https://github.com
+}
+
+# Does the upstream branch have commits that a fast-forward brings, and that no update has tried?
+new_commits() {
+  local head upstream
+  head=$(git rev-parse HEAD)
+  upstream=$(git rev-parse '@{upstream}' 2>/dev/null) || return 1
+  [ "$head" != "$upstream" ] && [ "$upstream" != "$(cat "$STATE/updated" 2>/dev/null)" ] &&
+    git merge-base --is-ancestor "$head" "$upstream"
+}
+
+# Update if the repo has new commits, or if a day has passed since the last update. The shell
+# starts this in the background (see `src/.commonrc`), so it must not use the terminal.
+auto_update() {
+  mkdir -p "$STATE"
+
+  # One check each 30 minutes, however many shells ask.
+  if newer_than "$STATE/checked" 30; then return 0; fi
+
+  # mkdir is atomic, so only one check runs. A lock older than 2 hours is from a run that died.
+  if ! newer_than "$STATE/lock" 120; then rmdir "$STATE/lock" 2>/dev/null || true; fi
+  if ! mkdir "$STATE/lock" 2>/dev/null; then return 0; fi
+  trap 'rmdir "$STATE/lock"' EXIT
+  touch "$STATE/checked"
+
+  # Ctrl-C at the prompt, or the terminal closing, must not stop an update halfway.
+  trap '' INT HUP QUIT
+  # git must fail, not ask, when it needs a password or a passphrase.
+  export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+
+  local due=""
+  if ! newer_than "$STATE/updated" 1440; then due=yes; fi
+  if git fetch --quiet; then
+    if new_commits; then due=yes; fi
+  elif [ -n "$due" ] && ! online; then
+    # With no network, stop here. The next check tries again.
+    return 0
+  fi
+  if [ -z "$due" ]; then return 0; fi
+
+  # The shell shows the note at the next prompt.
+  local before log="$STATE/update.log"
+  before=$(git rev-parse HEAD)
+  pull >"$log" 2>&1
+  if ! ./dotfiles update >>"$log" 2>&1; then
+    echo "dotfiles: the update failed. See $log" >"$STATE/note"
+  elif [ "$DOTFILES_PULLED" = no ]; then
+    echo "dotfiles: the pull failed, so only the tools updated. See $log" >"$STATE/note"
+  elif [ "$(git rev-parse HEAD)" != "$before" ]; then
+    git log -1 --format='dotfiles: updated to %h (%s)' >"$STATE/note"
+  fi
 }
 
 # Go to the checkout. $0 can be a link to this script, as `~/.local/bin/dotfiles` is.
@@ -473,6 +553,7 @@ case "$*" in
     auth_warn
     ;;
   update | upgrade) update ;;
+  "update auto") auto_update ;;
   auth) auth_login ;;
   "auth check") auth_check ;;
   *) usage ;;
